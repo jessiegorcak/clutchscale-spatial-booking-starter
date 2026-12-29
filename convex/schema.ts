@@ -22,4 +22,32 @@ export const CONVEX_SPATIAL_SCHEMA_DOC = {
       notes: "string",
     },
   },
+  // Restaurant overhead floor-plan booking
+  floorPlans: {
+    venueId: "string",
+    venueName: "string",
+    planJson: "string", // serialized FloorPlan (tables, walls, areas, trace background, references)
+    source: "string",
+    updatedAt: "number",
+  },
+  tableReservations: {
+    code: "string",
+    venueId: "string",
+    tableIds: "string[]",
+    date: "string",
+    time: "string",
+    durationMin: "number",
+    guests: "number",
+    guestName: "string",
+    guestEmail: "string",
+    status: "string",
+  },
+  tableHolds: {
+    venueId: "string",
+    tableIds: "string[]",
+    date: "string",
+    time: "string",
+    sessionId: "string",
+    expiresAt: "number",
+  },
 };
