@@ -1,4 +1,5 @@
 import { marloweAndVinePlan } from "@/components/restaurant/floorTemplates";
+import { cancelReservationInDb, persistHoldToDb, persistPlanToDb, persistReservationToDb, releaseHoldInDb } from "@/lib/floorDb";
 import {
   createReservation,
   placeHold,
@@ -90,6 +91,7 @@ export function savePlan(venueId: string, plan: unknown) {
   const check = validatePlan({ ...(plan as object), venueId });
   if (!check.ok) return check;
   v.plan = { ...check.plan, venueId, updatedAt: new Date().toISOString() };
+  void persistPlanToDb(venueId, v.plan);
   return { ok: true as const, plan: v.plan };
 }
 
@@ -99,6 +101,9 @@ export function book(venueId: string, input: ReservationInput, sessionId?: strin
   if (res.ok) {
     v.reservations = [res.reservation, ...v.reservations];
     v.holds = v.holds.filter((h) => !(h.sessionId === sessionId && h.date === input.date));
+    void persistPlanToDb(venueId, v.plan, "default");
+    void persistReservationToDb(res.reservation);
+    if (sessionId) void releaseHoldInDb(venueId, sessionId);
   }
   return res;
 }
@@ -107,13 +112,17 @@ export function hold(venueId: string, input: { tableIds: string[]; date: string;
   const v = getVenue(venueId);
   v.holds = v.holds.filter((h) => h.sessionId !== input.sessionId);
   const res = placeHold(v.plan, v.reservations, v.holds, input);
-  if (res.ok) v.holds.push(res.hold);
+  if (res.ok) {
+    v.holds.push(res.hold);
+    void persistHoldToDb(res.hold);
+  }
   return res;
 }
 
 export function releaseHold(venueId: string, sessionId: string) {
   const v = getVenue(venueId);
   v.holds = v.holds.filter((h) => h.sessionId !== sessionId);
+  void releaseHoldInDb(venueId, sessionId);
 }
 
 export function cancelReservation(venueId: string, id: string) {
@@ -121,5 +130,6 @@ export function cancelReservation(venueId: string, id: string) {
   const r = v.reservations.find((x) => x.id === id);
   if (!r) return false;
   r.status = "cancelled";
+  void cancelReservationInDb(venueId, id);
   return true;
 }

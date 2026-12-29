@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getVenue, savePlan } from "@/lib/floorStore";
+import { verifyAdminRequest } from "@/lib/security/adminAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,8 @@ export async function GET(req: Request) {
 }
 
 export async function PUT(req: Request) {
+  const auth = verifyAdminRequest(req);
+  if (!auth.ok) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
   const body = await req.json().catch(() => null);
   if (!body?.plan) return NextResponse.json({ ok: false, error: "plan required" }, { status: 400 });
   const venueId = String(body.venueId || body.plan.venueId || "marlowe-vine");

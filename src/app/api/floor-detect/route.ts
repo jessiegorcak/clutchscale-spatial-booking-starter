@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { sanitizeModelDraft } from "@/components/restaurant/layoutDetect";
+import { verifyAdminRequest } from "@/lib/security/adminAuth";
+import { getClientIp, getLimiters, isAllowlistedIp, tooManyRequestsJson } from "@/lib/security/rateLimit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -65,6 +67,13 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = verifyAdminRequest(req);
+  if (!auth.ok) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  const ip = getClientIp(req);
+  if (!isAllowlistedIp(ip)) {
+    const rl = getLimiters().aiDetect.check(ip);
+    if (!rl.allowed) return tooManyRequestsJson(rl, "AI floor-plan detection quota exceeded. Try again later.");
+  }
   const body = await req.json().catch(() => null);
   const image = String(body?.image || "");
   if (!/^data:image\/(png|jpe?g|webp);base64,/i.test(image) || image.length > 8_000_000) {

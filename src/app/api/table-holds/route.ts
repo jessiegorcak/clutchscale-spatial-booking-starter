@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
 import { hold, releaseHold } from "@/lib/floorStore";
+import { getClientIp, getLimiters, isAllowlistedIp, tooManyRequestsJson } from "@/lib/security/rateLimit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  if (!isAllowlistedIp(ip)) {
+    const rl = getLimiters().holds.check(ip);
+    if (!rl.allowed) return tooManyRequestsJson(rl, "Too many table hold requests.");
+  }
   const body = await req.json().catch(() => null);
   if (!body?.sessionId) return NextResponse.json({ ok: false, error: "sessionId required" }, { status: 400 });
   const res = hold(String(body.venueId || "marlowe-vine"), {
